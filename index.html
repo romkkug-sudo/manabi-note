@@ -181,13 +181,46 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
 .kmodel{display:none;align-items:flex-end;gap:12px;font-family:"Klee One",serif}
 .kmodel b{font-family:"Zen Maru Gothic";font-size:14px;color:var(--red);padding-bottom:6px}
 .bigk{font-family:"Klee One",serif;font-size:56px;line-height:1.2;color:var(--red);text-align:center}
-@media (max-width:900px), (orientation:portrait){
+@media (orientation:portrait){
   .main{flex-direction:column}
   .pad{width:auto;border-left:none;border-top:1px solid var(--line2);max-height:42vh}
-  #mathPad{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}
-  #mathPad .keys{grid-row:span 4}
   #reading{padding-bottom:84px}
+}
+/* さんすうの こたえ欄を コンパクトに（たて画面・スマホの横画面） */
+@media (orientation:portrait), (max-height:560px){
   .steps{display:none}
+  #mathPad{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;width:100%;max-width:640px;margin:0 auto}
+  #mathPad h3{display:none}
+  #mathPad .answer{grid-column:1;grid-row:1}
+  #mathPad .check{grid-row:1;grid-column:2;height:48px;padding:0 16px;font-size:17px}
+  #mathPad .keys,#mathPad .hintbtn,#hintBox,#mathPad .msg{grid-column:1 / -1}
+  #hintBox:empty,#mathPad .msg:empty{display:none}
+  #mathPad .msg{min-height:0}
+  #hintBox .hintcard{margin-bottom:6px}
+  .keys{grid-template-columns:repeat(6,1fr);gap:6px}
+  .key{height:44px;font-size:24px}
+  .key.fn{font-size:13px}
+  .key[data-k="1"]{order:1}.key[data-k="2"]{order:2}.key[data-k="3"]{order:3}.key[data-k="4"]{order:4}
+  .key[data-k="5"]{order:5}.key[data-k="6"]{order:6}.key[data-k="7"]{order:7}.key[data-k="8"]{order:8}
+  .key[data-k="9"]{order:9}.key[data-k="0"]{order:10}.key[data-k="←"]{order:11}.key[data-k="けす"]{order:12}
+  .field{height:48px;font-size:26px;min-width:68px;padding:0 10px}
+  .field.small{min-width:50px}
+  .answer{font-size:17px;gap:6px}
+  .hintbtn{height:40px;font-size:15px}
+  .pad{padding:10px 12px}
+}
+/* スマホ：道具と 文字を ひとまわり 小さく */
+@media (orientation:portrait) and (max-width:600px), (max-height:560px){
+  .bar{height:48px}
+  .bar .title{font-size:17px}
+  .qtext{font-size:18px}
+  .tools{bottom:8px;padding:4px;gap:2px}
+  .tool{width:40px;height:40px}
+  .tool svg{width:22px;height:22px}
+  .tool .sw{width:18px;height:18px}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .pad{width:360px}
 }
 </style>
 </head>
@@ -447,15 +480,15 @@ function showProblem(){
   if (kind === 'div'){
     q.innerHTML = p.a + ' ÷ ' + p.b + ' を ひっ算で 計算しましょう。' +
       '<span class="hint">' + (p.rem ? 'わりきれない ときは あまりも 書こう' : 'こたえは わりきれるよ') + '</span>';
-    drawDivision(p);
   } else {
     if (p.shape === 'sq') q.innerHTML = '1辺が ' + p.w + 'cm の 正方形の 面積は 何cm²ですか。';
     else if (p.shape === 'rect') q.innerHTML = 'たて ' + p.h + 'cm、よこ ' + p.w + 'cm の 長方形の 面積は 何cm²ですか。';
     else q.innerHTML = '下の 形の 面積は 何cm²ですか。';
     q.innerHTML += '<span class="hint">方眼の 1マスは 1cm として 考えよう</span>';
-    drawArea(p);
   }
   renderAnswer();
+  GEO = null;
+  drawFigure();
 }
 
 function renderDots(){
@@ -476,43 +509,87 @@ function el(tag, attrs, text){
   if (text != null) e.textContent = text;
   return e;
 }
+/* 図の大きさは、問題文と 道具の あいだの あいている場所に 合わせて決める（1マス 最大40px）。
+   方眼の 線も 同じ大きさに そろえるので「1マス＝1cm」の 考え方は そのまま。 */
+var GEO = null;
+function setCell(c){ CELL = c; document.getElementById('paper').style.setProperty('--cell', c + 'px'); }
+function figArea(){
+  var pr = document.getElementById('paper').getBoundingClientRect();
+  var q = document.getElementById('qtext').getBoundingClientRect(), t = document.getElementById('tools').getBoundingClientRect();
+  return { w: pr.width, top: q.bottom - pr.top + 6, bottom: t.top - pr.top - 6 };
+}
+function fitCell(A, needCols, needRows, min){
+  var c = Math.floor(Math.min(A.w / needCols, (A.bottom - A.top) / needRows));
+  return Math.max(min, Math.min(40, c));
+}
+function drawFigure(){
+  if (state.mode !== 'math' || !state.unit) return;
+  if (!document.getElementById('paper').clientHeight) return;
+  var p = cur(), old = GEO;
+  if (UNITS[state.unit].kind === 'div') drawDivision(p); else drawArea(p);
+  moveStrokes(old, GEO);
+}
+/* 図が うごいたら、書いた線も いっしょに うごかす */
+function moveStrokes(o, n){
+  if (!o || !n || !strokes.length || (o.ox === n.ox && o.oy === n.oy && o.C === n.C)) return;
+  var k = n.C / o.C;
+  strokes.forEach(function(s){ s.pts.forEach(function(q){ q.x = n.ox + (q.x - o.ox)*k; q.y = n.oy + (q.y - o.oy)*k; }); });
+  redraw();
+}
 function cellText(svg, col, row, ch){
-  svg.appendChild(el('text', { x: col*CELL + CELL/2, y: row*CELL + CELL/2 + 11, 'text-anchor':'middle',
-    'font-size':30, 'font-family':'Klee One, serif', fill:'#2F2B27' }, ch));
+  svg.appendChild(el('text', { x: col*CELL + CELL/2, y: row*CELL + CELL*0.77, 'text-anchor':'middle',
+    'font-size':Math.round(CELL*0.75), 'font-family':'Klee One, serif', fill:'#2F2B27' }, ch));
 }
 function drawDivision(p){
   var svg = document.getElementById('fig'); svg.innerHTML = '';
-  var ds = String(p.b), vs = String(p.a), r0 = 4;
-  var cols = Math.floor((document.getElementById('paper').clientWidth || 600) / CELL);
+  var ds = String(p.b), vs = String(p.a), A = figArea();
+  var C = fitCell(A, ds.length + vs.length + 6, 2*vs.length + 2, 30); setCell(C);
+  var cols = Math.floor(A.w / C), r0 = Math.ceil(A.top / C) + 1;
   var c0 = Math.max(1, Math.floor((cols - ds.length - vs.length) / 2) - 1);
   for (var i=0; i<ds.length; i++) cellText(svg, c0+i, r0, ds[i]);
   var cd = c0 + ds.length;
   for (var j=0; j<vs.length; j++) cellText(svg, cd+j, r0, vs[j]);
-  var x = cd*CELL, y = r0*CELL;
-  svg.appendChild(el('path', { d:'M'+(x-4)+','+(y+CELL)+' Q'+(x+8)+','+(y+CELL/2)+' '+(x)+','+y+' L'+((cd+vs.length)*CELL+10)+','+y,
+  var x = cd*C, y = r0*C, end = (cd+vs.length)*C;
+  svg.appendChild(el('path', { d:'M'+(x-4)+','+(y+C)+' Q'+(x+8)+','+(y+C/2)+' '+(x)+','+y+' L'+(end+10)+','+y,
     fill:'none', stroke:'#2F2B27', 'stroke-width':2.5, 'stroke-linecap':'round' }));
-  svg.appendChild(el('text', { x:(cd+vs.length)*CELL + 18, y:(r0-1)*CELL + 26, 'font-size':13, fill:'#A99D8C', 'font-family':'Zen Maru Gothic' }, '← しょうは ここに 書こう'));
+  var room = A.w - end - 18;
+  svg.appendChild(el('text', { x:end + 18, y:(r0-1)*C + C*0.65, 'font-size':13, fill:'#A99D8C', 'font-family':'Zen Maru Gothic' },
+    room >= 160 ? '← しょうは ここに 書こう' : '← しょう'));
+  GEO = { ox: x, oy: y, C: C };
 }
 function label(svg, x, y, t, anchor){
-  svg.appendChild(el('text', { x:x, y:y, 'text-anchor':anchor||'middle', 'font-size':22, 'font-family':'Klee One, serif', fill:'#993C1D' }, t));
+  svg.appendChild(el('text', { x:x, y:y, 'text-anchor':anchor||'middle', 'font-size':Math.max(14, Math.round(CELL*0.55)), 'font-family':'Klee One, serif', fill:'#993C1D' }, t));
 }
 function drawArea(p){
   var svg = document.getElementById('fig'); svg.innerHTML = '';
-  var ox = 2*CELL, oy = 4*CELL, style = { fill:'rgba(216,90,48,0.13)', stroke:'#993C1D', 'stroke-width':3, 'stroke-linejoin':'round' };
-  if (p.shape === 'L'){
-    var W=p.W, H=p.H, cw=p.cw, ch=p.ch, C=CELL;
+  var L = p.shape === 'L', W = L ? p.W : p.w, H = L ? p.H : p.h, A = figArea();
+  var C = fitCell(A, W + 4, H + (L ? 3 : 2), 16); setCell(C);
+  var cols = Math.floor(A.w / C);
+  var c0 = Math.max(2, Math.floor((cols - W) / 2));
+  var rTop = Math.ceil(A.top / C) + (L ? 1 : 0);
+  var free = Math.floor(A.bottom / C) - rTop - H - 1;
+  var r0 = rTop + Math.max(0, Math.floor(free / 2));
+  var ox = c0*C, oy = r0*C, fs = Math.max(14, Math.round(C*0.55)), mid = fs*0.35, gap = C*0.25;
+  var style = { fill:'rgba(216,90,48,0.13)', stroke:'#993C1D', 'stroke-width':3, 'stroke-linejoin':'round' };
+  if (L){
+    var cw=p.cw, ch=p.ch;
     var pts = [[0,0],[W-cw,0],[W-cw,ch],[W,ch],[W,H],[0,H]].map(function(q){ return (ox+q[0]*C)+','+(oy+q[1]*C); }).join(' ');
     style.points = pts; svg.appendChild(el('polygon', style));
-    label(svg, ox+(W-cw)*C/2, oy-10, (W-cw)+'cm');
-    label(svg, ox+W*C+10, oy+(ch+H)*C/2+8, (H-ch)+'cm', 'start');
-    label(svg, ox+W*C/2, oy+H*C+30, W+'cm');
-    label(svg, ox-10, oy+H*C/2+8, H+'cm', 'end');
+    label(svg, ox+(W-cw)*C/2, oy-gap, (W-cw)+'cm');
+    label(svg, ox+W*C+gap, oy+(ch+H)*C/2+mid, (H-ch)+'cm', 'start');
+    label(svg, ox+W*C/2, oy+H*C+gap+fs*0.8, W+'cm');
+    label(svg, ox-gap, oy+H*C/2+mid, H+'cm', 'end');
+    if (state.hints >= 2){
+      svg.appendChild(el('rect', { x: ox+(W-cw)*C, y: oy, width: cw*C, height: ch*C,
+        fill:'rgba(224,180,76,0.18)', stroke:'#C9921E', 'stroke-width':2.5, 'stroke-dasharray':'7 6' }));
+    }
   } else {
-    style.x = ox; style.y = oy; style.width = p.w*CELL; style.height = p.h*CELL;
+    style.x = ox; style.y = oy; style.width = W*C; style.height = H*C;
     svg.appendChild(el('rect', style));
-    label(svg, ox+p.w*CELL/2, oy+p.h*CELL+30, p.w+'cm');
-    label(svg, ox-10, oy+p.h*CELL/2+8, p.h+'cm', 'end');
+    label(svg, ox+W*C/2, oy+H*C+gap+fs*0.8, W+'cm');
+    label(svg, ox-gap, oy+H*C/2+mid, H+'cm', 'end');
   }
+  GEO = { ox: ox, oy: oy, C: C };
 }
 
 /* ---------- こたえ入力 ---------- */
@@ -534,7 +611,7 @@ function buildKeys(){
   var keys = ['7','8','9','4','5','6','1','2','3','けす','0','←'];
   var box = document.getElementById('keys');
   keys.forEach(function(k){
-    var b = document.createElement('button'); b.className = 'key' + (k.length > 1 || k === '←' ? ' fn' : ''); b.textContent = k;
+    var b = document.createElement('button'); b.className = 'key' + (k.length > 1 || k === '←' ? ' fn' : ''); b.textContent = k; b.dataset.k = k;
     b.onclick = function(){
       var v = state.vals[state.field];
       if (k === 'けす') v = '';
@@ -577,6 +654,7 @@ function check(){
       };
       msg.appendChild(document.createElement('br')); msg.appendChild(b);
     }
+    msg.scrollIntoView({ block:'nearest', behavior:'smooth' });
   }
 }
 /* ---------- ヒント（2だんかい） ---------- */
@@ -611,12 +689,9 @@ function showHint(){
   var d = document.createElement('div'); d.className = 'hintcard';
   d.innerHTML = '<b>ヒント ' + state.hints + '</b>' + h;
   document.getElementById('hintBox').appendChild(d);
-  if (p.shape === 'L' && state.hints === 2){
-    var svg = document.getElementById('fig'), ox = 2*CELL, oy = 4*CELL;
-    svg.appendChild(el('rect', { x: ox+(p.W-p.cw)*CELL, y: oy, width: p.cw*CELL, height: p.ch*CELL,
-      fill:'rgba(224,180,76,0.18)', stroke:'#C9921E', 'stroke-width':2.5, 'stroke-dasharray':'7 6' }));
-  }
   updateHintBtn();
+  drawFigure();
+  d.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 function answerText(p){
   if (UNITS[state.unit].kind === 'div') return p.q + (p.r ? ' あまり ' + p.r : '');
@@ -675,7 +750,7 @@ function resizeCanvas(){
   if (state.mode === 'read') fitPassage();
   if (state.mode === 'kanji') fitKanji();
   redraw();
-  if (state.mode === 'math' && state.unit && UNITS[state.unit].kind === 'div' && document.getElementById('work').classList.contains('show')) drawDivision(cur());
+  if (state.mode === 'math' && document.getElementById('work').classList.contains('show')) drawFigure();
 }
 if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(document.getElementById('paper'));
 window.addEventListener('resize', resizeCanvas);
@@ -1009,7 +1084,8 @@ function setMode(mode){
   document.getElementById('kanji').style.display = kj ? 'flex' : 'none';
   document.getElementById('fig').style.display = side ? 'none' : '';
   document.getElementById('qtext').style.display = side ? 'none' : '';
-  document.getElementById('mathPad').style.display = side ? 'none' : 'flex';
+  document.getElementById('mathPad').style.display = side ? 'none' : '';
+  if (side) setCell(40);
   document.getElementById('readPad').style.display = side ? 'flex' : 'none';
   if (!read) document.getElementById('pickTool').style.display = 'none';
 }
