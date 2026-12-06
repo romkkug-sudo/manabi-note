@@ -124,7 +124,12 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
 .btn.pri{background:var(--green);color:#fff;border-color:var(--green)}
 
 /* reading */
-#reading{position:absolute;inset:0;padding:14px 26px 90px;overflow:hidden;display:none}
+#reading{position:absolute;inset:0;padding:14px 26px 90px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:none}
+/* 文章が長いときの「つづき」ボタン */
+.more{position:absolute;right:10px;z-index:3;display:none;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:99px;background:var(--card);border:1.5px solid var(--line2);font-size:14px;font-weight:700;color:var(--blue);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.more.show{display:flex}
+#moreUp{top:8px}
+#moreDown{bottom:76px}
 .paper.read{background-image:none}
 .rtitle{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
 .rtitle h2{margin:0;font-family:"Klee One",serif;font-size:24px;font-weight:600}
@@ -220,7 +225,38 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
   .tool .sw{width:18px;height:18px}
 }
 @media (orientation:landscape) and (max-height:560px){
-  .pad{width:360px}
+  .pad{width:300px}
+  #work.m-math .pad{width:360px}
+}
+/* スマホ：表紙と もくじ */
+@media (max-width:600px){
+  #cover{padding:14px}
+  .notebook{padding:26px 18px 22px 48px}
+  .notebook::before{width:26px}
+  .notebook .label{padding:14px 16px;margin-bottom:18px}
+  .notebook h1{font-size:36px;letter-spacing:2px}
+  .grades{gap:8px}
+  .grade small{white-space:nowrap;font-size:10px}
+  #toc{padding:10px}
+  .page{padding:14px 12px 18px;background-image:none}
+  .pagehead{gap:6px}
+  .pagehead h2{font-size:24px}
+  .back{white-space:nowrap;padding:8px 6px}
+  .chip{white-space:nowrap}
+  .unit{height:auto;min-height:48px;padding:8px 4px;font-size:17px;line-height:1.4;border-bottom:1px solid var(--line)}
+  .unit>span:first-child{flex:1}
+  .unit .lead{display:none}
+  .unit .done,.unit .no{white-space:nowrap;font-size:13px}
+}
+/* スマホの横画面：表紙を コンパクトに */
+@media (max-height:560px){
+  #cover{overflow:auto;align-items:flex-start}
+  .notebook{margin:auto;padding:18px 22px 18px 54px}
+  .notebook .label{padding:10px 16px;margin-bottom:12px}
+  .notebook h1{font-size:32px}
+  .grades{grid-template-columns:repeat(6,1fr);gap:8px}
+  .grade{padding:8px 4px;font-size:18px}
+  .grade small{font-size:10px}
 }
 </style>
 </head>
@@ -268,12 +304,15 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
         <div class="kmodel" id="kModel"></div>
       </div>
       <canvas id="cv"></canvas>
+      <button class="more" id="moreUp" aria-label="上へ">↑ 上へ</button>
+      <button class="more" id="moreDown" aria-label="つづきを見る">↓ つづき</button>
       <div class="qtext" id="qtext"></div>
       <div class="tools" id="tools">
         <button class="tool on" data-tool="pen" data-color="#2F2B27" aria-label="えんぴつ"><span class="sw" style="background:#2F2B27"></span></button>
         <button class="tool" data-tool="pen" data-color="#2B6CB0" aria-label="青ペン"><span class="sw" style="background:#2B6CB0"></span></button>
         <button class="tool" data-tool="pen" data-color="#D8352A" aria-label="赤ペン"><span class="sw" style="background:#D8352A"></span></button>
         <button class="tool" data-tool="pick" id="pickTool" style="display:none" aria-label="文をえらぶ"><svg viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5v-2a1.5 1.5 0 0 1 3 0V12"/><path d="M14 10.5a1.5 1.5 0 0 1 3 0V12"/><path d="M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.3 15.5a1.6 1.6 0 0 1 2.5-2L8 15"/></svg></button>
+        <button class="tool" data-tool="scroll" id="scrollTool" style="display:none" aria-label="文章をうごかす"><svg viewBox="0 0 24 24" fill="none" stroke="#2B6CB0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg></button>
         <span class="sep"></span>
         <button class="tool" data-tool="eraser" aria-label="けしゴム"><svg viewBox="0 0 24 24" fill="none" stroke="#5F574D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20H8.5l-4.2-4.3a1 1 0 0 1 0-1.4l9.8-9.8a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4L13 20"/><path d="M8 11l6 6"/></svg></button>
         <button class="tool" id="undo" aria-label="ひとつもどす"><svg viewBox="0 0 24 24" fill="none" stroke="#5F574D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -740,13 +779,17 @@ function finish(){
 /* ---------- 手書き（キャンバス） ---------- */
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var strokes = [], active = null, curStroke = null, penSeen = false;
-var tool = { tool:'pen', color:'#2F2B27' };
+var tool = { tool:'pen', color:'#2F2B27' }, DPR = 1, fingerScroll = null;
+var rdEl = document.getElementById('reading');
+/* 読解では 文章が スクロールするので、線は 文章の 位置（スクロール分を たした 位置）で 持つ */
+function soff(){ return state.mode === 'read' ? rdEl.scrollTop : 0; }
+function applyXf(){ ctx.setTransform(DPR,0,0,DPR,0,-soff()*DPR); }
 
 function resizeCanvas(){
   var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (!r.width) return;
   cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  DPR = dpr; applyXf();
   if (state.mode === 'read') fitPassage();
   if (state.mode === 'kanji') fitKanji();
   redraw();
@@ -768,6 +811,7 @@ function dot(s, a){
 }
 function redraw(){
   ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.restore();
+  applyXf();
   strokes.forEach(function(s){
     if (s.pts.length === 1) dot(s, s.pts[0]);
     for (var i=1; i<s.pts.length; i++) seg(s, s.pts[i-1], s.pts[i]);
@@ -776,11 +820,15 @@ function redraw(){
 }
 function pt(e){
   var r = cv.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5 };
+  return { x: e.clientX - r.left, y: e.clientY - r.top + soff(), p: e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5 };
 }
 cv.addEventListener('pointerdown', function(e){
   if (e.pointerType === 'pen') penSeen = true;
-  if (penSeen && e.pointerType === 'touch') return;
+  if (penSeen && e.pointerType === 'touch'){
+    /* Apple Pencil を 使っているときは、指で 文章を うごかせる */
+    if (state.mode === 'read'){ fingerScroll = { id: e.pointerId, y: e.clientY, top: rdEl.scrollTop }; try { cv.setPointerCapture(e.pointerId); } catch(err){} }
+    return;
+  }
   if (active !== null) return;
   e.preventDefault();
   active = e.pointerId;
@@ -789,6 +837,7 @@ cv.addEventListener('pointerdown', function(e){
   strokes.push(curStroke); dot(curStroke, curStroke.pts[0]);
 });
 cv.addEventListener('pointermove', function(e){
+  if (fingerScroll && e.pointerId === fingerScroll.id){ rdEl.scrollTop = fingerScroll.top - (e.clientY - fingerScroll.y); return; }
   if (e.pointerId !== active || !curStroke) return;
   e.preventDefault();
   var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -799,7 +848,10 @@ cv.addEventListener('pointermove', function(e){
   });
   ctx.globalCompositeOperation = 'source-over';
 });
-function endStroke(e){ if (e.pointerId === active){ active = null; curStroke = null; } }
+function endStroke(e){
+  if (fingerScroll && e.pointerId === fingerScroll.id) fingerScroll = null;
+  if (e.pointerId === active){ active = null; curStroke = null; }
+}
 cv.addEventListener('pointerup', endStroke);
 cv.addEventListener('pointercancel', endStroke);
 document.addEventListener('touchmove', function(e){ if (e.target === cv) e.preventDefault(); }, { passive:false });
@@ -809,7 +861,7 @@ function selectTool(b){
   b.classList.add('on');
   tool = { tool: b.dataset.tool, color: b.dataset.color || '#000' };
   var picking = tool.tool === 'pick';
-  cv.style.pointerEvents = picking ? 'none' : '';
+  cv.style.pointerEvents = (picking || tool.tool === 'scroll') ? 'none' : '';
   document.getElementById('passage').classList.toggle('picking', picking);
 }
 document.querySelectorAll('#tools .tool[data-tool]').forEach(function(b){
@@ -1088,6 +1140,9 @@ function setMode(mode){
   if (side) setCell(40);
   document.getElementById('readPad').style.display = side ? 'flex' : 'none';
   if (!read) document.getElementById('pickTool').style.display = 'none';
+  var w = document.getElementById('work');
+  w.classList.remove('m-math','m-read','m-kanji'); w.classList.add('m-' + mode);
+  updateMore();
 }
 
 function startReading(key){
@@ -1102,6 +1157,7 @@ function startReading(key){
       ss.map(function(t, j){ return '<span class="s" data-id="p' + i + 's' + j + '">' + t + '</span>'; }).join('') + '</p>';
   }).join('');
   go('work');
+  rdEl.scrollTop = 0;
   fitPassage();
   strokes = []; redraw();
   showRQ();
@@ -1116,13 +1172,34 @@ function fitPassage(){
   if (rd.style.display === 'none' || !rd.clientHeight) return;
   var keep = wb.style.display;
   wb.style.display = 'block';
-  for (var fs = 19; fs >= 15; fs--){
-    ps.style.setProperty('--fs', fs + 'px');
-    ps.style.setProperty('--lh', Math.round(fs * 1.79) + 'px');
+  var fs;
+  for (fs = 19; fs >= 15; fs--){
+    setFs(ps, fs);
     if (rd.scrollHeight <= rd.clientHeight) break;
   }
+  if (fs < 15) setFs(ps, 17);   // どうしても おさまらないときは、小さくしすぎずに スクロールで 読む
   wb.style.display = keep;
+  updateMore();
 }
+function setFs(ps, fs){ ps.style.setProperty('--fs', fs + 'px'); ps.style.setProperty('--lh', Math.round(fs * 1.79) + 'px'); }
+/* 文章が 画面より 長いときだけ、「つづき」ボタンと うごかす道具を 出す */
+function updateMore(){
+  var on = state.mode === 'read' && rdEl.style.display !== 'none' && rdEl.scrollHeight > rdEl.clientHeight + 4;
+  document.getElementById('moreUp').classList.toggle('show', on && rdEl.scrollTop > 4);
+  document.getElementById('moreDown').classList.toggle('show', on && rdEl.scrollTop + rdEl.clientHeight < rdEl.scrollHeight - 4);
+  var st = document.getElementById('scrollTool');
+  st.style.display = on ? 'flex' : 'none';
+  if (!on && tool.tool === 'scroll') selectTool(document.querySelector('#tools .tool[data-tool="pen"]'));
+}
+/* 文章の中の ある場所が 見えるように スクロールする */
+function revealInPassage(el){
+  if (!el || rdEl.scrollHeight <= rdEl.clientHeight + 4) return;
+  var top = el.offsetTop, bot = top + el.offsetHeight, view = rdEl.clientHeight - 90;
+  if (top < rdEl.scrollTop + 10 || bot > rdEl.scrollTop + view) rdEl.scrollTo({ top: Math.max(0, top - 40), behavior:'smooth' });
+}
+rdEl.addEventListener('scroll', function(){ redraw(); updateMore(); });
+document.getElementById('moreDown').onclick = function(){ rdEl.scrollBy({ top: rdEl.clientHeight * 0.7, behavior:'smooth' }); };
+document.getElementById('moreUp').onclick = function(){ rdEl.scrollBy({ top: -rdEl.clientHeight * 0.7, behavior:'smooth' }); };
 
 function rq(){ return READS[state.rkey].qs[state.idx]; }
 
@@ -1156,6 +1233,8 @@ function showRQ(){
     body.innerHTML = '<div class="note">文章の下の 点線の わくに、自分の言葉で 書こう。書けたら「書けた！」を おしてね。</div>';
   }
   document.getElementById('writebox').style.display = q.type === 'write' ? 'block' : 'none';
+  updateMore();
+  if (q.type === 'write') revealInPassage(document.getElementById('writebox'));
   var pt = document.getElementById('pickTool');
   pt.style.display = q.type === 'pick' ? 'flex' : 'none';
   selectTool(q.type === 'pick' ? pt : document.querySelector('#tools .tool[data-tool="pen"]'));
@@ -1173,6 +1252,7 @@ function markEvidence(){
     if (s) s.classList.add('evi');
   });
   document.querySelectorAll('#passage .s.sel').forEach(function(s){ s.classList.remove('sel'); });
+  if (rq().type !== 'write') revealInPassage(document.querySelector('#passage .s.evi'));
 }
 
 function updateRHint(){
@@ -1190,12 +1270,14 @@ function showRHint(){
       var p = document.getElementById('para' + i);
       p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
     });
+    revealInPassage(document.getElementById('para' + q.paras[0]));
   }
   var d = document.createElement('div'); d.className = 'hintcard';
   d.innerHTML = '<b>ヒント ' + (state.hints+1) + '</b>' + q.hints[state.hints];
   document.getElementById('rHintBox').appendChild(d);
   state.hints++;
   updateRHint();
+  d.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 
 function nextButton(){
